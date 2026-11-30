@@ -817,3 +817,48 @@ main:not(.is-host) .right { display: none; }
 }
 .auto-switch input { width: 18px; height: 18px; accent-color: #22d3ee; }
 #auto-start { margin-top: 8px; width: 100%; }
+.assign .btn { margin-top: 8px; width: 100%; font-size: 0.85rem; }
+
+/* ---------- baner „Dołącz do drużyny” ---------- */
+.join-banner {
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, rgba(255, 200, 61, 0.22), rgba(255, 200, 61, 0.06));
+  border: 3px solid var(--gold);
+  text-align: center;
+  animation: join-glow 1.6s ease-in-out infinite;
+}
+@keyframes join-glow {
+  50% { box-shadow: 0 0 26px rgba(255, 200, 61, 0.55); }
+}
+.join-title { font-size: clamp(1.15rem, 3.4vh, 1.6rem); font-weight: 900; color: var(--gold); }
+.join-sub { color: var(--text); margin: 2px 0 10px; font-size: 0.95rem; }
+.join-teams { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.join-team {
+  flex: 1 1 140px;
+  max-width: 220px;
+  padding: 12px 10px;
+  border-radius: 12px;
+  border: 3px solid var(--c);
+  background: color-mix(in srgb, var(--c) 30%, var(--card));
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.join-team:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 0 18px var(--c); }
+.jt-name { font-size: 1.2rem; font-weight: 900; color: var(--c); text-transform: uppercase; letter-spacing: 0.04em; }
+.jt-info { font-size: 0.85rem; color: var(--muted); }
+.join-watch {
+  margin-top: 8px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.join-pill { background: var(--gold); color: #1a1300; border-color: var(--gold); font-weight: 800; cursor: pointer; animation: pulse 1.4s infinite; }

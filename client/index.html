@@ -27,6 +27,7 @@
         <div id="phase" class="pill"></div>
         <div id="mode-pill" class="pill"></div>
         <div id="auto-pill" class="pill auto-pill hidden">🤖 Auto</div>
+        <button id="join-pill" type="button" class="pill join-pill hidden">➕ Dołącz do drużyny</button>
         <div id="timer" class="timer"></div>
         <button id="sound-toggle" class="pill theme-btn" type="button" title="Włącz / wyłącz dźwięki (tylko u ciebie)"></button>
         <button id="theme-toggle" class="pill theme-btn" type="button" title="Zmień wygląd (tylko u ciebie)"></button>
@@ -34,6 +35,13 @@
 
       <div class="layout">
         <div class="left">
+          <!-- Baner dla graczy bez drużyny: dołączenie w każdej chwili gry -->
+          <section id="join-banner" class="join-banner hidden">
+            <div class="join-title">👋 Nie grasz jeszcze w żadnej drużynie</div>
+            <div class="join-sub">Kliknij drużynę, żeby dołączyć – możesz to zrobić w każdej chwili gry:</div>
+            <div id="join-teams" class="join-teams"></div>
+            <button type="button" id="join-watch" class="join-watch">👀 Na razie tylko oglądam</button>
+          </section>
           <div id="question" class="question hidden"></div>
           <div id="official" class="official hidden"></div>
 
@@ -119,6 +127,7 @@
             <details class="assign">
               <summary>👥 Drużyny graczy (ustal Mistrzów)</summary>
               <div id="assign-list"></div>
+              <button type="button" class="btn ghost" data-action="clear_champions" data-confirm="1">🧹 Wyczyść zapamiętanych Mistrzów</button>
             </details>
             <form id="adjust-form" class="row wrap">
               <select id="adjust-target"></select>

@@ -493,8 +493,16 @@ export class Game {
     const s = this.state;
     if (team !== null && !TEAM_IDS.includes(team)) return 'Nie ma takiej drużyny.';
     if (userId === s.hostId) return 'Prowadzący nie gra w drużynie.';
-    if (['bidding', 'question', 'duel', 'box'].includes(s.phase)) return 'Drużynę można zmienić dopiero po tej rundzie.';
-    s.players[userId].team = team;
+    const p = s.players[userId];
+    // Gracz bez drużyny może dołączyć w każdej chwili; zmiana drużyny – dopiero po rundzie.
+    if (p.team && ['bidding', 'question', 'duel', 'box'].includes(s.phase)) return 'Drużynę można zmienić dopiero po tej rundzie.';
+    if (p.team === team) return null;
+    p.team = team;
+    const GEN = { blue: 'Niebieskich', green: 'Zielonych', yellow: 'Żółtych', champs: 'Mistrzów' };
+    if (team) {
+      const late = s.teams[team].out && ['bidding', 'question', 'duel', 'box'].includes(s.phase);
+      this.say(`👋 ${p.name} dołącza do ${GEN[team]}!${late ? ' (drużyna gra od następnej rundy)' : ''}`);
+    }
     this.changed();
     // nowa drużyna = inna historia czatu drużynowego
     for (const ws of this.sockets) if (ws.userId === userId) this.sendHistory(ws);
@@ -574,14 +582,7 @@ export class Game {
         this.state.mode = mode;
         this.state.answerMode = answerMode;
         this.state.auto = auto;
-        // Zapamiętani Mistrzowie -> drużyna Mistrzów; byli Mistrzowie bez tytułu -> bez drużyny.
-        const champIds = this.champions.get().ids;
-        if (champIds.length) {
-          for (const p of Object.values(players)) {
-            if (champIds.includes(p.id) && p.id !== hostId) p.team = 'champs';
-            else if (p.team === 'champs') p.team = null;
-          }
-        }
+        // Drużyny zostają takie, jakie gracze wybrali w poczekalni (Start gry nikogo nie przenosi).
         this.state.phase = 'category';
         this.state.round = 1;
         this.say('Etap 1, runda 1 – losujemy kategorię.');
@@ -850,6 +851,11 @@ export class Game {
         });
         return null;
       }
+      case 'clear_champions':
+        this.champions.set({ ids: [], names: [] });
+        for (const p of Object.values(s.players)) if (p.team === 'champs' && ['lobby', 'gameover'].includes(s.phase)) p.team = null;
+        this.say('Prowadzący wyczyścił listę Mistrzów.');
+        break;
       case 'set_auto':
         s.auto = !!msg.on;
         this.say(s.auto ? '🤖 Tryb Auto włączony – gra prowadzi się sama.' : '🤖 Tryb Auto wyłączony – prowadzący przejmuje stery.');
@@ -1279,6 +1285,14 @@ export class Game {
     const winners = Object.values(s.players).filter((p) => p.team === best);
     if (winners.length && (s.stage === 2 || forcedWinner)) {
       this.champions.set({ ids: winners.map((p) => p.id), names: winners.map((p) => p.name) });
+      // Nowi Mistrzowie od razu przechodzą do drużyny Mistrzów, pokonani Mistrzowie – bez drużyny.
+      if (best !== 'champs') {
+        for (const p of Object.values(s.players)) {
+          if (p.team === 'champs') p.team = null;
+        }
+        for (const p of winners) p.team = 'champs';
+        for (const ws of this.sockets) this.sendHistory(ws);
+      }
     }
     if (s.stage === 2) {
       this.say(

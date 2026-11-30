@@ -195,6 +195,7 @@ function render() {
   renderBoard(my);
   renderChatInput(my);
   renderQuickBid(my);
+  renderJoin(my);
   show($('auto-pill'), s.autoActive && !['lobby', 'gameover'].includes(s.phase));
   renderLobby(my);
   renderHostPanel();
@@ -316,7 +317,11 @@ function renderChatInput(my) {
   const canAnswer = duelist || ((s.mode === 'text' || s.answerMode === 'abcd') && s.phase === 'question' && s.questionShown && my?.team === s.winnerTeam && !s.officialAnswer);
   const answerHint = s.answerMode === 'abcd' ? 'Kliknij odpowiedź albo wpisz np. !B' : 'Odpowiedź wpisz z ! (np. !Wisła)';
   const input = $('chat-input');
-  if (activeTab === 'team') {
+  const sitOut = my?.team && !s.isHost && s.teams[my.team].out && ['bidding', 'question', 'duel', 'box'].includes(s.phase);
+  if (sitOut) {
+    input.placeholder = 'Twoja drużyna gra od następnej rundy – na razie możesz pisać na czacie…';
+    input.inputMode = 'text';
+  } else if (activeTab === 'team') {
     input.placeholder = canAnswer ? `Naradźcie się… ${answerHint}` : 'Wiadomość do drużyny (widzi tylko wasza drużyna)…';
     input.inputMode = 'text';
   } else {
@@ -357,8 +362,7 @@ function addChatLine(e, channel = 'general', history = false) {
 function renderLobby(my) {
   const s = state;
   // Drużynę wybiera się przed grą albo gdy ktoś jeszcze nie ma drużyny (i nie trwa runda).
-  const chooseTeam =
-    !s.isHost && !['bidding', 'question'].includes(s.phase) && (!my?.team || ['lobby', 'gameover'].includes(s.phase));
+  const chooseTeam = !s.isHost && !!my?.team && ['lobby', 'gameover'].includes(s.phase);
   const claim = !s.isHost && (!s.hostName || !s.hostOnline);
 
   $('team-buttons').innerHTML = chooseTeam
@@ -369,8 +373,12 @@ function renderLobby(my) {
   show($('claim-host'), claim);
   const autoStart = s.autoActive && !s.isHost && ['lobby', 'gameover'].includes(s.phase);
   show($('auto-start'), autoStart);
-  const champsInfo = s.championsNames?.length && ['lobby', 'gameover'].includes(s.phase);
-  $('champs-info').innerHTML = champsInfo ? `🏆 Mistrzowie z poprzedniej gry: <b>${s.championsNames.map(esc).join(', ')}</b>` : '';
+  const mine = my?.team ? s.teamsMeta.find((t) => t.id === my.team) : null;
+  const champsInfo = (s.championsNames?.length || mine) && ['lobby', 'gameover'].includes(s.phase);
+  $('champs-info').innerHTML = !champsInfo ? '' :
+    (mine ? `Twoja drużyna: <b style="color:${mine.color}">${esc(mine.name)}</b>` : '') +
+    (mine && s.championsNames?.length ? ' · ' : '') +
+    (s.championsNames?.length ? `🏆 Mistrzowie z poprzedniej gry: <b>${s.championsNames.map(esc).join(', ')}</b>` : '');
   show($('champs-info'), !!champsInfo);
   show($('lobby'), chooseTeam || claim || !!champsInfo || autoStart);
 }
@@ -387,6 +395,7 @@ const ENABLED = {
   start_final: (s) => s.stage === 1 && (s.phase === 'result' || (s.phase === 'category' && !s.category)),
   open_box: (s) => s.phase === 'box',
   duel_reset: (s) => s.phase === 'duel' && !s.questionShown,
+  clear_champions: (s) => ['lobby', 'gameover'].includes(s.phase),
   next_round: (s) => s.phase === 'result',
   start_game: () => true,
   end_game: (s) => !['lobby', 'gameover'].includes(s.phase),
@@ -897,3 +906,50 @@ $('bid-quick').addEventListener('click', (e) => {
 
 $('auto-toggle').addEventListener('change', (e) => hostAction('set_auto', { on: e.target.checked }));
 $('auto-start').addEventListener('click', () => sendMsg({ type: 'auto_start' }));
+
+
+// =====================================================================
+// DOŁĄCZANIE DO DRUŻYNY W TRAKCIE GRY (baner dla graczy bez drużyny)
+// =====================================================================
+let watching = sessionStorageGet('watching') === '1';
+
+function joinableTeams(s) {
+  if (s.stage === 2) return s.boardTeams; // w finale grają pretendent i Mistrzowie
+  const t = ['blue', 'green', 'yellow'];
+  if (['lobby', 'gameover'].includes(s.phase)) t.push('champs');
+  return t;
+}
+
+function renderJoin(my) {
+  const s = state;
+  const teamless = !s.isHost && !my?.team;
+  show($('join-banner'), teamless && !watching);
+  show($('join-pill'), teamless && watching);
+  if (!teamless || watching) return;
+  $('join-teams').innerHTML = joinableTeams(s)
+    .map((id) => {
+      const m = s.teamsMeta.find((t) => t.id === id);
+      const n = s.players.filter((p) => p.team === id).length;
+      const money = ['lobby'].includes(s.phase) ? '' : ` · ${fmt(s.teams[id].money)}`;
+      return `<button type="button" class="join-team" data-team="${id}" style="--c:${m.color}">
+        <span class="jt-name">${esc(m.name)}</span>
+        <span class="jt-info">${n} ${n === 1 ? 'gracz' : n >= 2 && n <= 4 ? 'graczy' : 'graczy'}${money}</span>
+      </button>`;
+    })
+    .join('');
+}
+
+$('join-teams').addEventListener('click', (e) => {
+  const b = e.target.closest('.join-team');
+  if (b) sendMsg({ type: 'join_team', team: b.dataset.team });
+});
+$('join-watch').addEventListener('click', () => {
+  watching = true;
+  sessionStorageSet('watching', '1');
+  renderJoin(me());
+});
+$('join-pill').addEventListener('click', () => {
+  watching = false;
+  sessionStorageSet('watching', '0');
+  renderJoin(me());
+});
