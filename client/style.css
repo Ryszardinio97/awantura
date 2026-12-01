@@ -862,3 +862,120 @@ main:not(.is-host) .right { display: none; }
   cursor: pointer;
 }
 .join-pill { background: var(--gold); color: #1a1300; border-color: var(--gold); font-weight: 800; cursor: pointer; animation: pulse 1.4s infinite; }
+
+/* =====================================================================
+   MISTRZOWIE: czarne pola
+   ===================================================================== */
+.tile.team-champs { background: #000; border-color: #6b7280; }
+.tile.team-champs.leading { box-shadow: 0 0 20px rgba(229, 229, 229, 0.6); border-color: #e5e5e5; }
+.theme-tv .tile.team-champs { background: #050505; }
+.theme-tv .tile.team-champs .tile-label { color: #d4d4d4; }
+.question[data-team='champs'] { background: #000; color: #f5f5f5; border: 2px solid #6b7280; }
+.join-team[data-team='champs'] { background: #000; }
+.btn.team-btn[data-team='champs'].active { background: #000; color: #e5e5e5; }
+.duel-side { background: color-mix(in srgb, var(--c) 18%, #0d0d12); }
+
+/* lider 👑 */
+.crown { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); font-size: 14px; z-index: 2; }
+.avatar { overflow: visible; }
+.avatar img, .avatar .initials { border-radius: 50%; }
+.btn.mini { padding: 2px 6px; font-size: 0.8rem; }
+.assign-row { gap: 6px; }
+
+/* 1 na 1 – lider wybiera kandydata */
+.duel-pick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.duel-cand { padding: 6px 10px; font-size: 0.9rem; border-color: var(--c); }
+
+/* targowanie o podpowiedź */
+.hint-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 2px dashed var(--gold);
+  font-size: 0.95rem;
+  text-align: center;
+}
+.hint-title { font-weight: 900; color: var(--gold); }
+.hint-status { margin: 4px 0 6px; }
+.hint-controls { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center; }
+.hint-controls input { width: 120px; padding: 7px 10px; }
+.hint-controls .btn { padding: 7px 10px; font-size: 0.9rem; }
+.host-hint { margin-bottom: 8px; padding: 8px; border-radius: 10px; border: 2px dashed var(--gold); background: rgba(255, 200, 61, 0.06); }
+.host-hint .hint-controls { justify-content: flex-start; }
+
+/* plansza „Runda X” */
+.round-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 8, 22, 0.82);
+  backdrop-filter: blur(3px);
+  animation: fade-in 0.3s ease-out;
+}
+.ri-box { text-align: center; display: grid; gap: 14px; justify-items: center; animation: prize-pop 0.5s ease-out; }
+.ri-title {
+  font-size: clamp(3rem, 12vh, 6.5rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  text-shadow: 0 4px 0 #b8860b, 0 0 40px rgba(255, 200, 61, 0.5);
+}
+.ri-sub { color: var(--text); font-size: clamp(1rem, 2.8vh, 1.4rem); font-weight: 700; }
+.ri-dots { display: flex; gap: clamp(8px, 1.6vw, 16px); }
+.rdot {
+  width: clamp(18px, 3.4vh, 30px);
+  height: clamp(18px, 3.4vh, 30px);
+  border-radius: 50%;
+  border: 3px solid rgba(255, 200, 61, 0.55);
+  background: transparent;
+}
+.rdot.done { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 14px rgba(255, 200, 61, 0.8); }
+.rdot.now { background: #fff; border-color: #fff; box-shadow: 0 0 22px #fff; animation: pulse 0.8s infinite; }
+
+.restart-info { margin-top: 6px; color: var(--muted); }
+
+/* =====================================================================
+   UKŁAD KOLUMN: czat jako osobna kolumna obok gry (komputer).
+   Telefon: wszystko pod sobą (gra → czat → panel prowadzącego).
+   ===================================================================== */
+.layout { grid-template-areas: 'game' 'chat' 'panel'; }
+.left { grid-area: game; }
+.chatcol { grid-area: chat; min-width: 0; display: flex; flex-direction: column; }
+.right { grid-area: panel; }
+main:not(.is-host) .right { display: none; }
+
+@media (min-width: 700px) and (min-height: 480px) {
+  main#game { max-width: 1500px; }
+  /* gracz: gra | czat */
+  .layout {
+    grid-template-columns: minmax(0, 1fr) clamp(270px, 30vw, 430px);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'game chat';
+  }
+  /* prowadzący na średnim ekranie: (gra nad panelem) | czat na całą wysokość */
+  main.is-host .layout {
+    grid-template-columns: minmax(0, 1fr) clamp(270px, 32vw, 420px);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: 'game chat' 'panel chat';
+  }
+  main.is-host .left { height: auto; overflow: visible; }
+  .chatcol, .right { height: 100%; min-height: 0; }
+  .chatcol .chat { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .chatcol .chat-log { flex: 1 1 0; height: auto; min-height: 0; }
+  .left { overflow-y: auto; justify-content: flex-start; }
+  /* gra ma teraz więcej miejsca w pionie */
+  .left .question { font-size: clamp(1.3rem, min(3.4vw, 5.6vh), 2.8rem); }
+}
+
+/* prowadzący na szerokim ekranie: gra | czat | panel */
+@media (min-width: 1200px) and (min-height: 480px) {
+  main.is-host .layout {
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 24vw, 400px) clamp(290px, 24vw, 380px);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'game chat panel';
+  }
+  main.is-host .left { height: 100%; overflow-y: auto; }
+}

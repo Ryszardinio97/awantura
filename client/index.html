@@ -53,6 +53,19 @@
             <div id="money" class="board-row"></div>
           </section>
 
+
+
+          <!-- Wybór drużyny – pokazuje się tylko, gdy jest potrzebny -->
+          <section id="lobby" class="card hidden">
+            <div id="champs-info" class="champs-info hidden"></div>
+            <div id="team-buttons" class="row wrap"></div>
+            <button id="auto-start" class="btn primary hidden">🚀 Start gry (bez prowadzącego)</button>
+            <button id="claim-host" class="btn ghost hidden">Zostań prowadzącym</button>
+          </section>
+        </div>
+
+        <!-- Czat jako osobna kolumna (na komputerze obok gry, na telefonie pod nią) -->
+        <div class="chatcol">
           <!-- Czat = licytacja. W trakcie licytacji sama kwota to oferta. -->
           <section class="chat">
             <div id="chat-tabs" class="chat-tabs">
@@ -71,14 +84,6 @@
               <input id="chat-input" autocomplete="off" maxlength="200" placeholder="Napisz wiadomość…" />
               <button type="submit" class="btn primary">➤</button>
             </form>
-          </section>
-
-          <!-- Wybór drużyny – pokazuje się tylko, gdy jest potrzebny -->
-          <section id="lobby" class="card hidden">
-            <div id="champs-info" class="champs-info hidden"></div>
-            <div id="team-buttons" class="row wrap"></div>
-            <button id="auto-start" class="btn primary hidden">🚀 Start gry (bez prowadzącego)</button>
-            <button id="claim-host" class="btn ghost hidden">Zostań prowadzącym</button>
           </section>
         </div>
 
@@ -100,6 +105,7 @@
               <button type="button" class="btn amode-btn" data-amode="open">✍️ Bez odpowiedzi</button>
             </div>
             <div id="host-answer" class="answer"></div>
+            <div id="host-hint" class="host-hint hidden"></div>
             <div id="host-official" class="host-official hidden"></div>
             <div class="row wrap">
               <button class="btn" data-action="draw_category">🎲 Losuj kategorię</button>
@@ -108,11 +114,9 @@
               <button class="btn primary" data-action="show_question">❓ Pokaż pytanie</button>
               <button class="btn good" data-action="good">✅ Dobrze</button>
               <button class="btn bad" data-action="bad">❌ Źle</button>
-              <button class="btn" data-action="hint">💡 Podpowiedź 50/50</button>
               <button class="btn primary" data-action="next_round">⏭️ Następna runda</button>
               <button class="btn primary" data-action="open_box">📦 Otwórz skrzynkę</button>
               <button class="btn" data-action="duel_reset">↺ Zmień graczy 1 na 1</button>
-              <button class="btn champ-btn" data-action="start_final" data-confirm="1">🏆 Finał z Mistrzami</button>
             </div>
             <div id="voice-row" class="row wrap">
               <button class="btn" data-action="voice_split">🔀 Narada drużyn</button>
@@ -139,6 +143,9 @@
         </aside>
       </div>
     </main>
+
+    <!-- Plansza „Runda X” przed losowaniem -->
+    <div id="round-intro" class="round-intro hidden"></div>
 
     <!-- Koło losowania kategorii -->
     <div id="wheel-overlay" class="wheel-overlay hidden">

@@ -99,6 +99,8 @@ function connect() {
     const msg = JSON.parse(e.data);
     if (msg.type === 'state') {
       state = msg.state;
+      // kolor do napisów i ramek; tła drużyn (np. czarne pola Mistrzów) ustawia CSS
+      state.teamsMeta = state.teamsMeta.map((t) => ({ ...t, bg: t.color, color: t.ink ?? t.color }));
       clockOffset = state.serverNow - Date.now();
       render();
     } else if (msg.type === 'chat') {
@@ -151,8 +153,7 @@ function render() {
 
   $('round').textContent =
     s.phase === 'lobby' ? 'Przed grą'
-    : s.stage === 2 ? `🏆 Finał ${s.finalRound}/${s.config.finalQuestions}`
-    : `Etap 1 · runda ${s.round}`;
+    : `Runda ${s.round}/${s.rounds}${s.withChamps ? ' · 🏆 z Mistrzami' : ''}`;
   $('phase').textContent = PHASES[s.phase];
   $('phase').classList.toggle('live', s.phase === 'bidding');
 
@@ -167,15 +168,15 @@ function render() {
   else delete $('question').dataset.team;
   $('question').classList.toggle('special-card', !!special);
   if (special) {
-    $('question').innerHTML = special;
+    setQuestionHTML(special);
   } else if (qVisible) {
     // W trybie ABCD odpowiedź widać po kolorach przycisków, więc osobny napis jest zbędny.
     const showAnswerLine = s.question.answer && s.phase === 'result' && !s.options;
-    $('question').innerHTML =
+    setQuestionHTML(
       `<div class="q-cat">${esc(s.category)}</div>` +
       `<div>${esc(s.question.text)}</div>` +
       (showAnswerLine ? `<div class="answer">Odpowiedź: <b>${esc(s.question.answer)}</b></div>` : '') +
-      optionsHtml(s, my);
+      optionsHtml(s, my));
   }
 
   // Tryb gry i oficjalna odpowiedź drużyny (tryb tekstowy)
@@ -189,6 +190,7 @@ function render() {
   }
 
   maybeSpin(s);
+  maybeRoundIntro(s);
   autoSwitchTab(my);
   prevPhase = s.phase;
   prevShown = s.questionShown;
@@ -205,12 +207,12 @@ function render() {
 // Tablica: górny rząd = licytacja, dolny = stan konta. Bez nazw – drużyny rozpoznaje się po kolorze.
 function renderBoard(my) {
   const s = state;
-  const showBids = ['bidding', 'question', 'result', 'box'].includes(s.phase);
+  const showBids = s.phase !== 'lobby';
   const metas = s.boardTeams.map((id) => s.teamsMeta.find((t) => t.id === id));
   // liczba kolumn = drużyny w etapie + pula
   document.querySelector('.board').style.gridTemplateColumns = `repeat(${metas.length}, minmax(0, 1fr)) minmax(0, 1.15fr)`;
   document.querySelector('.board-head').style.gridColumn = `1 / ${metas.length + 1}`;
-  document.querySelector('.board-head').textContent = s.stage === 2 ? 'LICYTACJA · FINAŁ' : 'LICYTACJA';
+  document.querySelector('.board-head').textContent = 'LICYTACJA';
   $('bids').innerHTML = metas
     .map((m) => {
       const t = s.teams[m.id];
@@ -232,7 +234,7 @@ function renderBoard(my) {
     })
     .join('');
   // Pula – czwarte pole, obok stanów kont. W trakcie licytacji doliczamy to, co już zalicytowano.
-  const bidsSum = s.phase === 'bidding' ? Object.values(s.teams).reduce((a, t) => a + t.bid, 0) : 0;
+  const bidsSum = s.bidsInPool ? 0 : Object.values(s.teams).reduce((a, t) => a + t.bid, 0);
   $('money').insertAdjacentHTML('beforeend',
     `<div class="tile pool-tile"><div class="tile-label">PULA</div><div class="tile-value">${money(s.pool + bidsSum)}</div></div>`);
   if (openPopup) $('money').querySelector(`[data-team="${openPopup.dataset.team}"]`)?.append(openPopup);
@@ -244,7 +246,8 @@ function avatarHtml(p, color) {
   const initials = esc(p.name.trim().slice(0, 2).toUpperCase());
   const fallback = `<span class="initials" style="background:${color}">${initials}</span>`;
   // Gracze z Discorda mają prawdziwy awatar; gdy się nie wczyta, zostają inicjały.
-  return `<div class="avatar" title="${esc(p.name)}">${fallback}${
+  const crown = state.leaders?.[p.team] === p.id ? '<span class="crown">👑</span>' : '';
+  return `<div class="avatar" title="${esc(p.name)}${crown ? ' (lider)' : ''}">${crown}${fallback}${
     p.discord ? `<img src="/api/avatar/${esc(p.id)}" alt="" onerror="this.remove()" />` : ''
   }</div>`;
 }
@@ -341,7 +344,8 @@ function addChatLine(e, channel = 'general', history = false) {
   const nearBottom = log.dataset.pinned !== '0';
   const div = document.createElement('div');
   div.className = 'msg';
-  const name = (cls = '') => `<b class="${cls}" style="color:${e.color || 'var(--gold)'}">${esc(e.name)}${e.host ? ' ★' : ''}:</b>`;
+  const lead = e.uid && state?.leaders?.[e.team] === e.uid ? '👑' : '';
+  const name = (cls = '') => `<b class="${cls}" style="color:${e.color || 'var(--gold)'}">${lead}${esc(e.name)}${e.host ? ' ★' : ''}:</b>`;
   if (e.sys) {
     div.classList.add('sys');
     div.textContent = e.text;
@@ -392,7 +396,6 @@ const ENABLED = {
     (s.phase === 'duel' && !s.questionShown && Object.keys(s.duel?.players ?? {}).length >= s.boardTeams.length),
   good: (s) => (s.phase === 'question' && s.questionShown) || (s.phase === 'duel' && !!s.duel?.pending),
   bad: (s) => (s.phase === 'question' && s.questionShown) || (s.phase === 'duel' && !!s.duel?.pending),
-  start_final: (s) => s.stage === 1 && (s.phase === 'result' || (s.phase === 'category' && !s.category)),
   open_box: (s) => s.phase === 'box',
   duel_reset: (s) => s.phase === 'duel' && !s.questionShown,
   clear_champions: (s) => ['lobby', 'gameover'].includes(s.phase),
@@ -400,7 +403,6 @@ const ENABLED = {
   start_game: () => true,
   end_game: (s) => !['lobby', 'gameover'].includes(s.phase),
   release_host: () => true,
-  hint: (s) => s.answerMode === 'abcd' && s.phase === 'question' && s.questionShown && !s.hintUsed && !s.officialAnswer,
   voice_split: (s) => s.mode === 'voice' && s.voiceReady && !s.voiceBusy,
   voice_join: (s) => s.mode === 'voice' && s.voiceReady && !s.voiceBusy,
 };
@@ -438,17 +440,16 @@ function renderHostPanel() {
     b.classList.toggle('active', b.dataset.amode === s.answerMode);
     b.disabled = ['bidding', 'question'].includes(s.phase);
   }
-  show(document.querySelector('[data-action="hint"]'), s.answerMode === 'abcd');
   const sb = document.querySelector('[data-action="start_bidding"]');
   sb.textContent = s.special === 'duel' ? '⚔️ Start 1 na 1' : s.special === 'box' ? '⬛ Licytuj skrzynkę' : '▶️ Start licytacji';
   show(document.querySelector('[data-action="open_box"]'), s.phase === 'box');
   show(document.querySelector('[data-action="duel_reset"]'), s.phase === 'duel' && !s.questionShown);
-  show(document.querySelector('[data-action="start_final"]'), s.stage === 1);
   if (s.phase === 'duel' && s.duel?.pending) {
     show($('host-official'), true);
     $('host-official').innerHTML = `Odpowiedź w pojedynku: <b>${esc(s.duel.pending.text)}</b> <span class="muted">(${esc(s.duel.pending.by)})</span> – oceń Dobrze/Źle`;
   }
   renderAssign(s);
+  renderHostHint(s);
   $('auto-toggle').checked = !!s.auto;
 
   const sel = $('adjust-target');
@@ -480,7 +481,7 @@ function tick() {
 setInterval(tick, 200);
 
 // Przyciski następnego kroku czekają na koniec dźwięku (np. LICYTACJAEND, GOOD, FAIL).
-const SOUND_GATED = ['draw_category', 'start_bidding', 'show_question', 'next_round', 'start_final', 'open_box'];
+const SOUND_GATED = ['draw_category', 'start_bidding', 'show_question', 'next_round', 'open_box'];
 const soundLeft = () => (state ? Math.max(0, state.soundUntil - (Date.now() + clockOffset)) : 0);
 let lastSoundSec = -1;
 setInterval(() => {
@@ -520,8 +521,17 @@ $('question').addEventListener('click', (e) => {
   const opt = e.target.closest('.opt[data-i]');
   if (opt && !opt.disabled) sendMsg({ type: 'pick', index: Number(opt.dataset.i) });
   const hint = e.target.closest('#hint-btn');
-  if (hint && !hint.disabled) sendMsg({ type: 'hint' });
-  if (e.target.closest('.duel-join')) sendMsg({ type: 'duel_join' });
+  if (hint && !hint.disabled) sendMsg({ type: 'hint_request' });
+  const cand = e.target.closest('.duel-cand');
+  if (cand) sendMsg({ type: 'duel_pick', userId: cand.dataset.uid });
+  // targowanie o podpowiedź
+  if (e.target.closest('#hint-btn')) return;
+  if (e.target.closest('#hint-accept')) sendMsg({ type: 'hint_accept' });
+  if (e.target.closest('#hint-cancel')) sendMsg({ type: 'hint_cancel' });
+  if (e.target.closest('#hint-offer-btn')) {
+    const v = $('hint-offer').value.replace(/\D/g, '');
+    if (v) sendMsg({ type: 'hint_counter', price: v });
+  }
 });
 
 $('money').addEventListener('click', (e) => {
@@ -722,6 +732,7 @@ function spinWheel(spin, duration, elapsed) {
   $('wheel-result').textContent = '';
   $('wheel-result').classList.remove('show');
   show($('wheel-overlay'), true);
+  show($('round-intro'), false);
 
   // Kąt końcowy: środek wylosowanego pola dokładnie pod wskaźnikiem (na górze) + kilka pełnych obrotów.
   const jitter = (Math.random() - 0.5) * seg * 0.5;
@@ -774,11 +785,9 @@ function optionsHtml(s, my) {
     })
     .join('');
   let hint = '';
-  if (answering && !duelist && !s.hintUsed && !s.officialAnswer) {
-    const cost = s.config.hintCost;
-    const team = s.teams[my.team];
-    hint = `<button type="button" id="hint-btn" class="hint-btn" ${team.money < cost ? 'disabled' : ''}>
-      💡 Podpowiedź 50/50${cost ? ` (${fmt(cost)})` : ''}</button>`;
+  if (s.hint && s.phase === 'question') hint = hintPanel(s, my, answering && !duelist);
+  else if (answering && !duelist && !s.hintUsed && !s.officialAnswer) {
+    hint = `<button type="button" id="hint-btn" class="hint-btn">💡 Podpowiedź 50/50 – zapytaj o cenę</button>`;
   }
   return `<div class="options">${btns}</div>${hint}`;
 }
@@ -798,6 +807,7 @@ function specialCard(s, my) {
       <div class="box-icon">🏆</div>
       <div class="box-prize" style="color:${w.color}">${esc(w.name)}</div>
       <div class="box-who">Stan konta: <b>${fmt(s.teams[s.winnerTeam].money)}</b></div>${champs}
+      ${s.restartAt ? `<div class="restart-info">Nowa gra za <b id="restart-left"></b></div>` : ''}
     </div>`;
   }
   if (!s.special) return '';
@@ -817,17 +827,23 @@ function specialCard(s, my) {
       .map((id) => {
         const m = teamMetaOf(id);
         const pl = s.duel?.players?.[id];
-        const canJoin = !pl && my?.team === id && !s.isHost;
-        return `<div class="duel-side" style="--c:${m.color}">
-          <div class="duel-team">${esc(m.name)}</div>
-          ${pl ? `<div class="duel-name">${esc(pl.name)}</div>` : canJoin
-            ? '<button type="button" class="btn primary duel-join">⚔️ Gram!</button>'
-            : '<div class="muted">czeka na zgłoszenie…</div>'}
-        </div>`;
+        const leaderId = s.leaders[id];
+        const leader = s.players.find((p) => p.id === leaderId);
+        // wybiera lider; gdy lider jest offline – każdy z drużyny
+        const canPick = !pl && my?.team === id && !s.isHost && (leaderId === s.you || !leader?.online);
+        const members = s.players.filter((p) => p.team === id);
+        let body;
+        if (pl) body = `<div class="duel-name">${esc(pl.name)}</div>`;
+        else if (canPick)
+          body = `<div class="muted">👑 Wybierz, kto gra:</div><div class="duel-pick">${members
+            .map((p) => `<button type="button" class="btn duel-cand" data-uid="${esc(p.id)}">${esc(p.name)}${p.id === s.you ? ' (ty)' : ''}</button>`)
+            .join('')}</div>`;
+        else body = `<div class="muted">👑 ${esc(leader?.name ?? 'Lider')} wybiera…</div>`;
+        return `<div class="duel-side" style="--c:${m.color}"><div class="duel-team">${esc(m.name)}</div>${body}</div>`;
       })
       .join('<div class="duel-vs">VS</div>');
     return `<div class="q-cat">⚔️ 1 NA 1 · pula ${fmt(s.pool)}</div>
-      <div class="duel-title">Każda drużyna wybiera jednego gracza</div>
+      <div class="duel-title">Liderzy 👑 wybierają, kto staje do pojedynku</div>
       <div class="duel-row">${cols}</div>`;
   }
   if (s.special === 'duel' && s.question?.text && (s.questionShown || s.phase === 'result')) {
@@ -861,13 +877,21 @@ function renderAssign(s) {
   const opts = [['', '— bez drużyny —'], ...s.teamsMeta.map((t) => [t.id, t.name])];
   box.innerHTML = players
     .map(
-      (p) => `<label class="assign-row"><span class="${p.online ? '' : 'muted'}">${esc(p.name)}</span>
+      (p) => `<label class="assign-row"><span class="${p.online ? '' : 'muted'}">${s.leaders[p.team] === p.id ? '👑' : ''}${esc(p.name)}</span>
+      ${p.team && s.leaders[p.team] !== p.id ? `<button type="button" class="btn ghost mini lead-btn" data-uid="${esc(p.id)}" title="Zrób liderem">👑</button>` : ''}
       <select data-user="${esc(p.id)}">${opts
         .map(([v, n]) => `<option value="${v}" ${(p.team ?? '') === v ? 'selected' : ''}>${esc(n)}</option>`)
         .join('')}</select></label>`,
     )
     .join('');
 }
+$('assign-list').addEventListener('click', (e) => {
+  const b = e.target.closest('.lead-btn');
+  if (b) {
+    e.preventDefault();
+    hostAction('set_leader', { userId: b.dataset.uid });
+  }
+});
 $('assign-list').addEventListener('change', (e) => {
   const sel = e.target.closest('select[data-user]');
   if (sel) hostAction('assign', { userId: sel.dataset.user, team: sel.value || null });
@@ -914,8 +938,8 @@ $('auto-start').addEventListener('click', () => sendMsg({ type: 'auto_start' }))
 let watching = sessionStorageGet('watching') === '1';
 
 function joinableTeams(s) {
-  if (s.stage === 2) return s.boardTeams; // w finale grają pretendent i Mistrzowie
-  const t = ['blue', 'green', 'yellow'];
+  // do Mistrzów można dołączyć tylko przed grą; odpadnięte drużyny znikają
+  const t = ['blue', 'green', 'yellow'].filter((id) => !s.eliminated.includes(id));
   if (['lobby', 'gameover'].includes(s.phase)) t.push('champs');
   return t;
 }
@@ -953,3 +977,111 @@ $('join-pill').addEventListener('click', () => {
   sessionStorageSet('watching', '0');
   renderJoin(me());
 });
+
+
+// =====================================================================
+// TARGOWANIE O PODPOWIEDŹ
+// =====================================================================
+function hintPanel(s, my, canTrade) {
+  const h = s.hint;
+  const team = s.teams[s.winnerTeam];
+  const status =
+    h.status === 'ask' ? 'Czekamy, aż prowadzący poda cenę…'
+    : h.teamOffer ? `Drużyna proponuje <b>${fmt(h.teamOffer)}</b> – prowadzący się zastanawia…`
+    : `Cena: <b>${fmt(h.price)}</b>${h.status === 'final' ? ' – ostatnie słowo!' : ''}`;
+  let controls = '';
+  if (canTrade && h.price) {
+    controls = `<div class="hint-controls">
+      <button type="button" id="hint-accept" class="btn good" ${team.money < h.price ? 'disabled title="Nie stać was"' : ''}>✅ Kupuję za ${fmt(h.price)}</button>
+      ${h.status === 'final' ? '' : `<input id="hint-offer" inputmode="numeric" placeholder="Wasza cena" autocomplete="off" />
+      <button type="button" id="hint-offer-btn" class="btn">💬 Proponuję</button>`}
+      <button type="button" id="hint-cancel" class="btn ghost">✖ Rezygnuję</button>
+    </div>`;
+  } else if (canTrade) {
+    controls = `<div class="hint-controls"><button type="button" id="hint-cancel" class="btn ghost">✖ Rezygnuję</button></div>`;
+  }
+  const clock = h.endsAt ? ` <span class="muted" id="hint-left"></span>` : '';
+  return `<div class="hint-box"><div class="hint-title">💡 Targujemy się o podpowiedź 50/50 · zegar stoi</div>
+    <div class="hint-status">${status}${clock}</div>${controls}</div>`;
+}
+
+// Enter w polu ceny = „Proponuję”
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.id === 'hint-offer') {
+    e.preventDefault();
+    $('hint-offer-btn')?.click();
+  }
+});
+
+// Panel prowadzącego: cena podpowiedzi (gdy gra nie jest w trybie Auto)
+function renderHostHint(s) {
+  const box = $('host-hint');
+  const h = s.hint;
+  const manual = h && !s.autoActive;
+  show(box, !!manual);
+  if (!manual) return;
+  if (box.contains(document.activeElement)) return; // nie przerywamy wpisywania
+  box.innerHTML = `<div class="hint-title">💡 Drużyna chce kupić podpowiedź (pula ${fmt(s.pool)})</div>
+    <div class="hint-status">${h.teamOffer ? `Drużyna proponuje: <b>${fmt(h.teamOffer)}</b>` : h.price ? `Twoja cena: <b>${fmt(h.price)}</b> – czekamy na drużynę` : 'Podaj cenę:'}</div>
+    <div class="hint-controls">
+      <input id="host-hint-price" inputmode="numeric" value="${h.teamOffer ? '' : s.hintSuggest}" placeholder="np. ${s.hintSuggest}" />
+      <button type="button" class="btn" id="host-hint-send">💬 Cena</button>
+      <button type="button" class="btn" id="host-hint-final">🔒 Ostatnia</button>
+      ${h.teamOffer ? `<button type="button" class="btn good" id="host-hint-agree">🤝 Zgoda (${fmt(h.teamOffer)})</button>` : ''}
+      <button type="button" class="btn ghost" id="host-hint-cancel">✖ Bez podpowiedzi</button>
+    </div>`;
+}
+$('host-hint').addEventListener('click', (e) => {
+  const price = $('host-hint-price')?.value.replace(/\D/g, '');
+  if (e.target.closest('#host-hint-send') && price) hostAction('hint_offer', { price });
+  if (e.target.closest('#host-hint-final') && price) hostAction('hint_offer', { price, final: true });
+  if (e.target.closest('#host-hint-agree')) hostAction('hint_agree');
+  if (e.target.closest('#host-hint-cancel')) hostAction('hint_cancel');
+});
+
+// =====================================================================
+// PLANSZA „RUNDA X” (3 s przed losowaniem) – kuleczki: rozegrane świecą, przyszłe puste
+// =====================================================================
+let introKey = null;
+let introTimer = null;
+function maybeRoundIntro(s) {
+  const key = `${s.round}|${s.restartAt ?? ''}|${s.withChamps}`;
+  if (s.phase !== 'category' || s.category || s.spin || key === introKey) return;
+  introKey = key;
+  const dots = Array.from({ length: s.rounds }, (_, i) => {
+    const cls = i + 1 < s.round ? 'done' : i + 1 === s.round ? 'now' : '';
+    return `<span class="rdot ${cls}"></span>`;
+  }).join('');
+  $('round-intro').innerHTML = `<div class="ri-box">
+    ${s.withChamps ? '<div class="ri-sub">🏆 Gramy z Mistrzami</div>' : ''}
+    <div class="ri-title">RUNDA ${s.round}</div>
+    <div class="ri-dots">${dots}</div>
+    <div class="ri-sub">${s.round === s.rounds ? 'Ostatnia runda!' : `z ${s.rounds}`}</div>
+  </div>`;
+  show($('round-intro'), true);
+  clearTimeout(introTimer);
+  introTimer = setTimeout(() => show($('round-intro'), false), s.config.roundIntroSec * 1000);
+}
+
+// liczniki: targowanie i restart gry
+setInterval(() => {
+  if (!state) return;
+  const now = Date.now() + clockOffset;
+  const hl = $('hint-left');
+  if (hl && state.hint?.endsAt) hl.textContent = `· ${Math.max(0, Math.ceil((state.hint.endsAt - now) / 1000))} s na decyzję`;
+  const rl = $('restart-left');
+  if (rl && state.restartAt) rl.textContent = `${Math.max(0, Math.ceil((state.restartAt - now) / 1000))} s`;
+}, 250);
+
+
+// Przerysowanie karty pytania bez gubienia tego, co ktoś właśnie wpisuje (np. cena podpowiedzi).
+function setQuestionHTML(html) {
+  const box = $('question');
+  const input = $('hint-offer');
+  const typed = input?.value;
+  const focused = document.activeElement === input;
+  box.innerHTML = html;
+  const again = $('hint-offer');
+  if (again && typed) again.value = typed;
+  if (again && focused) again.focus();
+}

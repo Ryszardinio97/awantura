@@ -17,20 +17,15 @@ Stan zapisuje się w `data/games.json`, więc restart serwera w trakcie gry nie 
 
 ## Zasady (domyślne, do zmiany w `server/game.js` → `CONFIG`)
 
-- 3 drużyny: Niebiescy, Zieloni, Żółci. Każda zaczyna z **10 000 zł**. Drużyna bez graczy nie gra.
-- Na początku rundy każda drużyna płaci **200 zł wpisowego** do puli.
-- Licytacja odbywa się **na czacie gry**. Gdy licytacja jest otwarta, wiadomość zawierająca
-  samą kwotę (np. `500`, `1 000`, `1000 zł`) jest ofertą. Musi być wielokrotnością 100 zł
-  i przebić najwyższą ofertę. `vabank` = cała kasa drużyny.
-  Każda inna wiadomość to zwykły czat. Odrzucona oferta nie trafia na czat,
-  a wysyłający dostaje komunikat, dlaczego.
-- **10 s bez przebicia** zamyka licytację (na pierwszą ofertę jest 20 s). Prowadzący może zamknąć wcześniej.
-- Wszystkie zalicytowane kwoty idą do puli, także drużyn, które przegrały licytację.
-- Zwycięzca licytacji odpowiada. Prowadzący klika **Dobrze**, a drużyna zgarnia pulę,
-  albo **Źle**, a pula przechodzi do następnej rundy.
-- Gra kończy się, gdy zostanie mniej niż dwie drużyny stać na wpisowe, albo gdy prowadzący kliknie „Zakończ grę”.
-
-Każdy z drużyny może licytować (umowa: licytuje lider). Na czacie widać, kto podbił.
+- Drużyny: Niebiescy, Zieloni, Żółci oraz **Mistrzowie (czarni)**. Każda zaczyna z **10 000 zł**. Drużyna bez graczy nie gra.
+- Gra ma **7 rund**. Przed każdą rundą pojawia się plansza „RUNDA X” z kuleczkami: rozegrane świecą, przyszłe są puste.
+- Po zatrzymaniu koła z każdego konta schodzi **200 zł wpisowego**. Widać je w polach licytacji drużyn.
+- Licytacja (czat albo przyciski +100 / +1000 / VA BANQUE) przebija najwyższą kwotę. Pieniądze schodzą z konta na bieżąco.
+  Gdy licytacja się kończy, wszystkie kwoty z pól licytacji idą do puli.
+- Zwycięzca licytacji odpowiada. Za dobrą odpowiedź dostaje pulę, a po złej pula przechodzi dalej.
+- Drużyna, której nie stać na wpisowe, **odpada** i znika z tablicy.
+- **Po 7. rundzie** drużyna z największą kasą zostaje **Mistrzami** (czarny kolor), a po chwili gra sama zaczyna się od nowa.
+  Pozostali zostają w swoich kolorach. Przy remisie Mistrzowie bronią tytułu.
 
 ## Uruchamianie jedną komendą
 
@@ -90,28 +85,26 @@ Discord odtwarza dźwięk przy każdym przeniesieniu. Każdy gracz może go wył
 Nowy dźwięk przerywa poprzedni (np. GOOD przerywa TIME). Każdy gracz może wyciszyć dźwięki u siebie przyciskiem 🔊 w nagłówku.
 Przeglądarka nie pozwala grać dźwięków, zanim ktoś kliknie w okno gry, więc pierwsze kliknięcie je „odblokowuje”.
 
-## Mistrzowie i finał
+## Mistrzowie
 
-**Etap 1:** Niebiescy, Zieloni i Żółci grają zwykłe rundy. Mistrzowie czekają.
+- Zwycięzcy gry przechodzą do drużyny **Mistrzów**. Gra zapamiętuje ich w `data/champions.json`, więc po restarcie też są Mistrzami.
+- Pokonani Mistrzowie wybierają nową drużynę z banera „Dołącz”.
+- **Gdy grają Mistrzowie**, z koła znikają kategorie z `CONFIG.champsWheelRemove` (domyślnie Fizyka, Chemia, Gry i Astronomia),
+  a pojawiają się pola specjalne, każde raz na grę. Pod koniec gry koło musi w nie trafić.
+  - **⬛ Czarna skrzynka:** drużyny licytują skrzynkę w ciemno. Nagroda jest losowana z `CONFIG.blackBox`.
+  - **⚔️ 1 na 1:** bez licytacji. Każda drużyna daje 500 zł, a prowadzący dokłada 1000 zł.
+    **Lider 👑** każdej drużyny wybiera kandydata. Gdy lider jest offline, wybrać może każdy z drużyny. W trybie Auto po 25 s gra losuje kandydata.
+    Wygrywa pierwsza dobra odpowiedź, a kto się pomyli, odpada.
+- **Lider 👑** to najdłużej grający gracz w drużynie. Prowadzący może go zmienić w panelu (👥 Drużyny graczy → przycisk 👑).
+- Ręczne ustalenie Mistrzów: panel prowadzącego → 👥 Drużyny graczy. Lista Mistrzów da się wyczyścić przyciskiem 🧹.
 
-**Finał:** prowadzący klika **🏆 Finał z Mistrzami** między rundami. Finał zaczyna się też sam, gdy już tylko jedną drużynę z etapu 1 stać na wpisowe.
-- Drużyna z największą kasą zostaje pretendentem i wchodzi do finału ze swoją kasą. Mistrzowie dostają tyle samo.
-- Przy remisie gra prosi o dogrywkę albo o ręczną poprawkę kwot.
-- Finał trwa 7 pytań (`CONFIG.finalQuestions`). Wygrywa drużyna z większą kasą, a przy remisie Mistrzowie bronią tytułu.
-- Zwycięzcy zostają nowymi Mistrzami. Gra zapamiętuje ich w `data/champions.json`, więc w następnej grze (także po restarcie) sami trafią do drużyny Mistrzów.
-- Gdy w grze nie ma Mistrzów, zwycięzca etapu 1 od razu zostaje Mistrzami.
+## Podpowiedź 50/50 – targowanie
 
-**Ustalanie Mistrzów ręcznie:** w panelu prowadzącego rozwiń **👥 Drużyny graczy** i ustaw graczom drużynę „Mistrzowie”. Gracze mogą też sami kliknąć „Mistrzowie” przed startem.
-
-**Pola specjalne na kole (tylko w finale, każde raz):**
-- **⬛ Czarna skrzynka:** drużyny licytują skrzynkę w ciemno, a prowadzący klika **📦 Otwórz skrzynkę**. Nagrodę losuje gra z listy `CONFIG.blackBox` w `server/game.js` (np. 10 000 zł, cała pula, ogórek kiszony). Listę możesz zmieniać.
-- **⚔️ 1 na 1:** bez licytacji. Każda drużyna wpłaca 500 zł, a prowadzący dokłada 1000 zł (`duelFee`, `duelBonus`). Każda drużyna wybiera jednego gracza przyciskiem **Gram!**.
-  - W trybie ABCD wygrywa pierwsza poprawna odpowiedź. Kto się pomyli, odpada.
-  - W trybie bez odpowiedzi gracze wpisują `!odpowiedź`, a prowadzący ocenia.
-  - Gdy obaj się pomylą, pula przechodzi dalej.
-- Gdy zostaje tyle pytań, ile niewylosowanych pól specjalnych, koło musi w nie trafić, więc oba zawsze się pojawią.
-
-Opcjonalnie w `.env`: `VOICE_CHAMPS` to kanał głosowy Mistrzów do narad w trybie głosowym.
+Drużyna odpowiadająca klika **💡 Podpowiedź – zapytaj o cenę**. Na czas targowania zegar odpowiedzi stoi.
+- **Bez prowadzącego / Auto:** bot proponuje 30–40% puli. Drużyna wpisuje swoją cenę i klika „Proponuję”.
+  Bot czasem się zgodzi, a czasem zejdzie z ceny, ale nigdy niżej niż oferta drużyny. Po kilku rundach daje ostatnią ofertę.
+- **Z prowadzącym:** w panelu pojawia się pole z sugerowaną ceną. Prowadzący podaje cenę, zgadza się na cenę drużyny albo daje „ostatnią”.
+- Zapłacona kwota trafia do puli, a dwie złe odpowiedzi znikają.
 
 ## Uruchamianie przez ngrok (stały adres)
 
@@ -133,14 +126,14 @@ W czasie licytacji nad polem czatu są przyciski **+100**, **+1000** i **VA BANQ
 
 ## 🤖 Tryb Auto (gra bez prowadzącego)
 
-Gra prowadzi się sama: losuje kategorię, otwiera licytację, pokazuje pytanie, ocenia odpowiedź, przechodzi do kolejnej rundy i po 7 rundach etapu 1 do finału (`CONFIG.stage1Rounds`).
+Gra prowadzi się sama: losuje kategorię, otwiera licytację, pokazuje pytanie, ocenia odpowiedź, przechodzi do kolejnej rundy, a po 7 rundach wyłania Mistrzów i zaczyna nową grę.
 - **Włącza się sam**, gdy w grze nie ma prowadzącego albo prowadzący jest offline. Wtedy każdy gracz może kliknąć **🚀 Start gry**.
 - **Prowadzący** włącza i wyłącza Auto w każdej chwili przełącznikiem na górze swojego panelu. Przyciski panelu działają też przy włączonym Auto.
 - Ocena: w trybie ABCD po literze, a w trybie bez odpowiedzi przez porównanie tekstu wpisanego z `!` (bez polskich znaków, wielkości liter i drobnych literówek; liczby muszą się zgadzać dokładnie). Odpowiedzi głosowych gra nie słyszy, więc w Auto drużyny muszą je wpisać albo kliknąć.
 - Brak odpowiedzi do końca czasu oznacza złą odpowiedź. W 1 na 1, gdy nikt się nie zgłosi przez 25 s, gra losuje gracza z drużyny.
 - Przerwy między krokami ustawisz w `CONFIG.autoDelay` w `server/game.js`.
 
-**Czekanie na dźwięki:** gra (w Auto i przy przyciskach prowadzącego) czeka, aż skończy się dźwięk: LOSOWANIE 15 s (koło kręci się tyle samo), LICYTACJAEND 7 s, GOOD1/GOOD2 6 s, FAIL 8 s. Do tego czasu przyciski następnego kroku są wyszarzone, a w panelu widać odliczanie. Po podmianie plików mp3 popraw ich długości w `CONFIG.soundSec`.
+**Czekanie na dźwięki:** gra (w Auto i przy przyciskach prowadzącego) czeka, aż skończy się dźwięk: LOSOWANIE 15 s (koło kręci się 10 s, muzyka gra do końca), LICYTACJAEND 7 s, GOOD1/GOOD2 6 s, FAIL 8 s. Do tego czasu przyciski następnego kroku są wyszarzone, a w panelu widać odliczanie. Po podmianie plików mp3 popraw ich długości w `CONFIG.soundSec`.
 
 ---
 
@@ -239,7 +232,7 @@ Prowadzący wybiera w panelu: **🅰️ ABCD** albo **✍️ Bez odpowiedzi**. Z
 
 **🅰️ ABCD:** pod pytaniem są 4 odpowiedzi w losowej kolejności.
 - Drużyna, która wygrała licytację, klika odpowiedź albo wpisuje na czacie `!B`. Liczy się pierwsza odpowiedź.
-- **💡 Podpowiedź 50/50** usuwa dwie złe odpowiedzi. Kupuje ją drużyna (przycisk pod odpowiedziami) albo prowadzący w jej imieniu, np. gdy lider poprosi głosowo. Kosztuje `CONFIG.hintCost` (domyślnie 500 zł, ustaw 0 dla darmowej). Pieniądze trafiają do puli. Jedna podpowiedź na pytanie.
+- **💡 Podpowiedź 50/50** usuwa dwie złe odpowiedzi – cenę się wytargowuje (patrz niżej).
 - Prowadzący widzi poprawną odpowiedź (zielona przerywana ramka) i klika Dobrze/Źle. Po ocenie wszyscy widzą dobrą odpowiedź na zielono i ewentualnie złą na czerwono.
 
 **✍️ Bez odpowiedzi:** samo pytanie. Drużyna odpowiada głosem albo na czacie przez `!odpowiedź`, a prowadzący ocenia.
